@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Analiza cen akcji</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v='session-insight-7') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    <header>
+        <h1>Analiza kierunku zmian cen akcji</h1>
+    </header>
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

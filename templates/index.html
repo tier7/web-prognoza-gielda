@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block body_class %}home-page{% endblock %}
+
+{% macro market_tile(stock) %}
+<a class="market-tile {{ stock.trend_class }}" href="{{ url_for('stock', ticker=stock.ticker) }}" aria-label="{{ stock.name }} {{ stock.ticker }}">
+    <span class="market-tile__top">
+        <span>
+            <span class="market-tile__ticker">{{ stock.ticker }}</span>
+            <span class="market-tile__name">{{ stock.name }}</span>
+        </span>
+        <span class="market-tile__change">{{ stock.change_label }}</span>
+    </span>
+    <svg class="market-tile__sparkline" viewBox="0 0 184 56" preserveAspectRatio="none" aria-hidden="true">
+        <polyline points="{{ stock.sparkline_points }}"></polyline>
+    </svg>
+    <span class="market-tile__period">1W</span>
+</a>
+{% endmacro %}
+
+{% block content %}
+<section class="home-market" aria-label="Wyszukiwarka spółek">
+    <div class="featured-column featured-column--left">
+        {% for stock in featured_stocks[:3] %}
+            {{ market_tile(stock) }}
+        {% endfor %}
+    </div>
+
+    <div class="ticker-panel">
+        <form method="POST" class="ticker-search">
+            <div class="ticker-input-wrap">
+                <input class="ticker-input" type="text" name="ticker" placeholder="AAPL" autocomplete="off" spellcheck="false" autofocus aria-label="Ticker">
+                <button class="ticker-submit" type="submit">Szukaj</button>
+            </div>
+        </form>
+        {% if error %}
+            <p class="error-message">{{ error }}</p>
+        {% endif %}
+    </div>
+
+    <div class="featured-column featured-column--right">
+        {% for stock in featured_stocks[3:] %}
+            {{ market_tile(stock) }}
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

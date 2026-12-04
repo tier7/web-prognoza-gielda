@@ -1,0 +1,374 @@
+{% extends "base.html" %}
+
+{% block body_class %}stock-page{% endblock %}
+
+{% block content %}
+<div class="stock-page-heading">
+    <h2>{{ data.ticker }} - {{ data.name }}</h2>
+    <a class="stock-back-link" href="{{ url_for('index') }}">Wróć do wyboru spółki</a>
+</div>
+
+<div class="stock-layout">
+    <div class="stock-chart-panel">
+        <div class="chart-card">
+            <div class="chart-topbar">
+                <div>
+                    <strong>{{ data.ticker }}</strong>
+                    <span>{{ data.name }}</span>
+                    <span id="chart-range-label">Widok: 1Y</span>
+                    <span id="chart-candle-label">Świece: 1D</span>
+                </div>
+
+                <div class="range-buttons">
+                    <button data-range="1M">1M</button>
+                    <button data-range="6M">6M</button>
+                    <button data-range="1Y">1Y</button>
+                    <button data-range="5Y">5Y</button>
+                    <button data-range="ALL">ALL</button>
+                </div>
+            </div>
+
+            <div class="indicator-tabs">
+                <button type="button" data-indicator="sma_12">SMA 12</button>
+                <button type="button" data-indicator="sma_26">SMA 26</button>
+                <button type="button" data-indicator="ema_12">EMA 12</button>
+                <button type="button" data-indicator="ema_26">EMA 26</button>
+                <button type="button" data-indicator="bollinger_bands">BOLL 20</button>
+            </div>
+
+            <div id="stock-chart" data-ticker="{{ data.ticker }}"></div>
+            <div id="chart-legend" class="chart-legend" aria-label="Legenda aktywnych wskaźników"></div>
+
+        </div>
+    </div>
+
+    <aside class="stock-sidebar" aria-label="Panel modelu i symulacji">
+        <div class="stock-tools">
+            <section id="model-setup-panel" class="stock-tools-panel" aria-labelledby="model-panel-title">
+                <div class="section-heading">
+                    <h3 id="model-panel-title">Wybierz model</h3>
+                    <span>{{ data.ticker }}</span>
+                </div>
+                <div class="model-tiles" role="group" aria-label="Rodzaj modelu">
+                    <button type="button" class="model-tile" data-model-family="random_forest" aria-pressed="false" disabled>Random Forest</button>
+                    <button type="button" class="model-tile" data-model-family="mlp" aria-pressed="false" disabled>MLP</button>
+                    <button type="button" class="model-tile" data-model-family="lightgbm" aria-pressed="false" disabled>LightGBM</button>
+                </div>
+                <div id="model-configuration" class="model-configuration">
+                    <div class="model-task-field">
+                        <label for="model-task">Rodzaj prognozy</label>
+                        <select id="model-task">
+                            <option value="classification">Kierunek</option>
+                            <option value="regression">Stopa zwrotu</option>
+                        </select>
+                    </div>
+                    <div class="simulator-parameter confidence-parameter">
+                        <div class="confidence-heading">
+                            <label for="model-horizon">Horyzont prognozy</label>
+                            <output id="model-horizon-value" for="model-horizon">1 sesja</output>
+                        </div>
+                        <input type="range" id="model-horizon" min="0" max="2" step="1" value="0" aria-valuetext="1 sesja" />
+                    </div>
+                    <fieldset class="feature-selection">
+                        <legend>Grupy cech</legend>
+                        <label><input type="checkbox" name="feature-group" value="technical" checked /> Techniczne</label>
+                        <label><input type="checkbox" name="feature-group" value="news" /> FinBERT</label>
+                        <label><input type="checkbox" name="feature-group" value="market" /> Rynek</label>
+                        <label><input type="checkbox" name="feature-group" value="sector" /> Sektor</label>
+                        <label><input type="checkbox" name="feature-group" value="calendar" /> Kalendarz</label>
+                    </fieldset>
+                </div>
+                <p id="model-availability" class="model-mode-note">
+                    <span id="model-availability-message" role="status">Wczytywanie modeli…</span>
+                    <button type="button" id="model-train-button" class="model-train-link" hidden disabled>Wytrenuj model</button>
+                </p>
+                <noscript>Włącz JavaScript, aby wybrać model i uruchomić analizę.</noscript>
+                <div class="simulator-controls">
+                    <h3>Symulator</h3>
+                    <div class="simulator-parameter confidence-parameter" id="classification-parameters">
+                        <div class="confidence-heading">
+                            <label for="confidence-threshold">Próg wejścia</label>
+                            <output id="confidence-threshold-value" for="confidence-threshold">60%</output>
+                        </div>
+                        <input type="range" id="confidence-threshold" min="0" max="100" step="1" value="60" />
+                        <div class="confidence-heading">
+                            <label for="exit-threshold">Próg wyjścia</label>
+                            <output id="exit-threshold-value" for="exit-threshold">50%</output>
+                        </div>
+                        <input type="range" id="exit-threshold" min="0" max="100" step="1" value="50" />
+                    </div>
+                    <div class="simulator-parameter" id="regression-parameters" hidden>
+                        <label for="min-net-return">Minimalny oczekiwany zwrot netto (%)</label>
+                        <input type="number" id="min-net-return" class="simulator-number" min="0" step="0.1" value="0" />
+                    </div>
+                    <h3>Zakres symulacji</h3>
+                    <div class="prediction-date-row">
+                        <label for="start">Data od</label>
+                        <input type="date" id="start" />
+                    </div>
+                    <div class="prediction-date-row">
+                        <label for="end">Data do</label>
+                        <input type="date" id="end" value="{{ data.last_date }}" />
+                    </div>
+                    <div class="simulator-parameters">
+                        <div class="simulator-parameter">
+                            <label for="fee-value">Prowizja (%)</label>
+                            <input type="number" id="fee-value" class="simulator-number" min="0" max="99.99" step="0.01" value="0.1" />
+                        </div>
+                        <div class="simulator-parameter">
+                            <label for="money-value">Kapitał początkowy</label>
+                            <input type="number" id="money-value" class="simulator-number" min="0.01" step="0.01" value="10000" />
+                        </div>
+                        <div class="simulator-parameter">
+                            <label for="slippage-value">Poślizg (%)</label>
+                            <input type="number" id="slippage-value" class="simulator-number" min="0" max="99.99" step="0.01" value="0" />
+                        </div>
+                        <div class="simulator-parameter">
+                            <label for="position-value">Część kapitału na transakcję (%)</label>
+                            <input type="number" id="position-value" class="simulator-number" min="0.01" max="100" step="0.01" value="100" />
+                        </div>
+                    </div>
+                    <p id="prediction-result" role="status" aria-live="polite"></p>
+                </div>
+                <div id="backtest-results" class="backtest-card" hidden>
+                    <h3>Wyniki symulatora</h3>
+                    <table class="backtest-table">
+                        <thead>
+                            <tr>
+                                <th>Metryka</th>
+                                <th>Model</th>
+                                <th>Buy and Hold</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr>
+                                <td>Zwrot</td>
+                                <td id="model-return">-</td>
+                                <td id="buy-hold-return">-</td>
+                            </tr>
+                            <tr>
+                                <td>CAGR</td>
+                                <td id="model-cagr">-</td>
+                                <td id="buy-hold-cagr">-</td>
+                            </tr>
+                            <tr>
+                                <td>Maksymalne obsunięcie</td>
+                                <td id="model-drawdown">-</td>
+                                <td id="buy-hold-drawdown">-</td>
+                            </tr>
+                            <tr>
+                                <td>Ekspozycja</td>
+                                <td id="model-exposure">-</td>
+                                <td id="buy-hold-exposure">-</td>
+                            </tr>
+                            <tr>
+                                <td>Wartość końcowa</td>
+                                <td id="model-final-value">-</td>
+                                <td id="buy-hold-final-value">-</td>
+                            </tr>
+                            <tr>
+                                <td>Transakcje</td>
+                                <td id="model-transactions">-</td>
+                                <td id="buy-hold-transactions">-</td>
+                            </tr>
+                            <tr>
+                                <td>Sharpe</td>
+                                <td id="model-sharpe">-</td>
+                                <td id="buy-hold-sharpe">-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="model-stats" class="model-stats-card" hidden>
+                    <h3>Statystyki transakcji modelu</h3>
+                    <table class="model-stats-table">
+                        <thead>
+                            <tr>
+                                <th>Metryka</th>
+                                <th>Wynik</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr>
+                                <td>Zamknięte transakcje</td>
+                                <td id="model-closed-transactions">-</td>
+                            </tr>
+                            <tr>
+                                <td>Zyskowne</td>
+                                <td id="model-profitable">-</td>
+                            </tr>
+                            <tr>
+                                <td>Stratne</td>
+                                <td id="model-unprofitable">-</td>
+                            </tr>
+                            <tr>
+                                <td>Bez zysku i straty</td>
+                                <td id="model-break-even">-</td>
+                            </tr>
+                            <tr>
+                                <td>Skuteczność</td>
+                                <td id="model-winratio">-</td>
+                            </tr>
+
+                        </tbody>
+                    </table>
+                </div>
+
+                <section id="portfolio-chart-card" class="portfolio-chart-card" hidden>
+                    <div class="portfolio-chart-heading">
+                        <div>
+                            <h3>Wartość portfela</h3>
+                        </div>
+
+                        <div class="portfolio-chart-legend">
+                            <span class="portfolio-legend-item">
+                                <span
+                                    class="portfolio-legend-line model-line"
+                                    aria-hidden="true"
+                                ></span>
+                                Model
+                            </span>
+                            <span class="portfolio-legend-item">
+                                <span
+                                    class="portfolio-legend-line buy-hold-line"
+                                    aria-hidden="true"
+                                ></span>
+                                Buy and Hold
+                            </span>
+                        </div>
+                    </div>
+
+                    <div
+                        id="portfolio-chart"
+                        aria-label="Wykres wartości portfela modelu i Buy and Hold"
+                    ></div>
+                    <div id="trade-chart-controls" class="trade-chart-controls" hidden>
+                        <button type="button" id="trade-chart-toggle">Pokaż transakcje na wykresie</button>
+                    </div>
+                </section>
+            </section>
+            <section id="trade-session-panel" class="stock-tools-panel trade-session-panel" aria-labelledby="trade-session-title" hidden>
+                <div class="section-heading">
+                    <h3 id="trade-session-title">Szczegóły sesji</h3>
+                    <span>{{ data.ticker }}</span>
+                </div>
+                <div class="session-selection">
+                    <time id="session-date">—</time>
+                    <span id="session-decision" class="session-decision">—</span>
+                </div>
+                <section class="session-forecast" aria-labelledby="session-forecast-title">
+                    <h4 id="session-forecast-title">Prognoza</h4>
+                    <strong id="session-forecast-value">—</strong>
+                </section>
+                <h4 class="session-section-title">Portfel po zamknięciu sesji</h4>
+                <dl class="session-portfolio-comparison">
+                    <div class="session-metric"><dt>Wartość portfela</dt><dd id="session-equity">—</dd></div>
+                    <div class="session-metric"><dt>Buy and Hold</dt><dd id="session-buy-hold">—</dd></div>
+                </dl>
+                <dl class="session-metrics">
+                    <div class="session-metric"><dt>Saldo gotówkowe</dt><dd id="session-cash">—</dd></div>
+                    <div class="session-metric"><dt>Liczba akcji</dt><dd id="session-shares">—</dd></div>
+                    <div class="session-metric"><dt>Wartość akcji</dt><dd id="session-position-value">—</dd></div>
+                    <div class="session-metric"><dt>Zwrot od początku</dt><dd id="session-return">—</dd></div>
+                </dl>
+                <section id="session-trades" class="session-trades" aria-labelledby="session-trades-title" hidden>
+                    <h4 id="session-trades-title">Wykonane transakcje</h4>
+                    <div id="session-trades-list"></div>
+                </section>
+                <button type="button" id="explain-session-button" class="analysis-button" disabled>Wyjaśnij prognozę</button>
+            </section>
+            <section id="explanation-panel" class="stock-tools-panel" aria-labelledby="explanation-title" hidden>
+                <div class="section-heading">
+                    <h3 id="explanation-title">Wyjaśnienie modelu</h3>
+                    <span>{{ data.ticker }}</span>
+                </div>
+                <p id="explanation-context" class="explanation-context"></p>
+                <div class="explanation-tabs" role="group" aria-label="Zakres wyjaśnienia">
+                    <button type="button" id="explanation-session-tab" aria-pressed="true">Wybrana sesja</button>
+                    <button type="button" id="explanation-period-tab" aria-pressed="false">Analiza okresu</button>
+                </div>
+                <p id="explanation-status" class="explanation-status" role="status"></p>
+                <progress id="explanation-progress" max="1" value="0" aria-label="Postęp obliczania SHAP" hidden></progress>
+                <div id="explanation-local" hidden>
+                    <dl class="session-portfolio-comparison">
+                        <div class="session-metric"><dt>Wartość bazowa</dt><dd id="explanation-base">—</dd></div>
+                        <div class="session-metric"><dt>Prognoza</dt><dd id="explanation-prediction">—</dd></div>
+                    </dl>
+                    <h4 class="explanation-subtitle">Wkład cech w prognozę (pp.)</h4>
+                    <div id="explanation-contributions" class="explanation-bars"></div>
+                </div>
+                <div id="explanation-period" hidden>
+                    <h4 class="explanation-subtitle">Wpływ grup cech</h4>
+                    <p class="explanation-caption">Suma średnich bezwzględnych wkładów (pp.)</p>
+                    <div id="explanation-groups" class="explanation-bars"></div>
+                    <h4 id="explanation-ranking-title" class="explanation-subtitle">Najważniejsze cechy</h4>
+                    <p class="explanation-caption">Średni bezwzględny wkład (pp.)</p>
+                    <div id="explanation-ranking" class="explanation-bars"></div>
+                    <label for="explanation-feature" class="explanation-subtitle">Wpływ wartości cechy</label>
+                    <select id="explanation-feature" class="explanation-feature"></select>
+                    <div id="explanation-dependence" role="img" aria-label="Wartość cechy a jej wkład w prognozę"></div>
+                </div>
+            </section>
+            <div id="model-actions" class="model-actions">
+                <button type="button" id="simulation-run-button" class="simulator-run-button" disabled>Uruchom symulację</button>
+            </div>
+            <div id="trade-session-actions" class="model-actions session-actions" hidden>
+                <button type="button" id="trade-chart-back" class="simulator-run-button secondary-action">Wróć do wyboru modelu</button>
+            </div>
+            <div id="explanation-actions" class="model-actions session-actions" hidden>
+                <button type="button" id="explanation-back" class="simulator-run-button secondary-action">Wróć do szczegółów sesji</button>
+            </div>
+        </div>
+    </aside>
+    <aside id="session-insight-sidebar" class="stock-sidebar session-insight-sidebar" aria-label="Prognoza i wiadomości wybranej sesji" hidden>
+        <div class="stock-tools session-insight-card">
+            <section class="stock-tools-panel">
+                <div class="session-insight-heading">
+                    <div class="session-insight-context">
+                        <time id="session-insight-date" class="session-insight-date"></time>
+                        <span id="session-insight-model"></span>
+                    </div>
+                    <button type="button" id="session-insight-close" class="session-insight-close" aria-label="Zamknij analizę dnia">×</button>
+                </div>
+                <section class="session-insight-forecast" aria-labelledby="session-insight-forecast-title">
+                    <h4 id="session-insight-forecast-title">Prognoza</h4>
+                    <p id="session-insight-forecast-status" class="session-insight-status" role="status"></p>
+                    <progress id="session-insight-forecast-loading" aria-label="Obliczanie prognozy" hidden></progress>
+                    <strong id="session-insight-forecast-value" hidden></strong>
+                    <button type="button" id="session-insight-explain-button" class="analysis-button" hidden disabled>Wyjaśnienie prognozy</button>
+                </section>
+                <details open>
+                    <summary id="session-insight-indicators-title">Wskaźniki techniczne</summary>
+                    <p id="session-insight-indicators-status"
+                       class="session-insight-status" role="status"></p>
+                    <progress id="session-insight-indicators-loading"
+                              aria-label="Ładowanie wskaźników" hidden></progress>
+                    <div id="session-insight-indicators-grid" class="indicator-grid"></div>
+                </details>
+                <section class="session-insight-news" aria-labelledby="session-insight-news-title">
+                    <div class="section-heading">
+                        <h4 id="session-insight-news-title">Wiadomości</h4>
+                    </div>
+                    <p id="session-insight-news-summary" class="session-news-summary" aria-live="polite" hidden>
+                        <span>Wszystkie: <span id="session-insight-news-count"></span></span>
+                        <span class="session-news-count positive">Pozytywne: <span id="session-insight-news-positive-count"></span></span>
+                        <span class="session-news-count negative">Negatywne: <span id="session-insight-news-negative-count"></span></span>
+                        <span>Neutralne: <span id="session-insight-news-neutral-count"></span></span>
+                    </p>
+                    <p id="session-insight-news-status" class="session-insight-status" role="status"></p>
+                    <progress id="session-insight-news-loading" aria-label="Przygotowywanie wiadomości" hidden></progress>
+                    <div id="session-insight-news-list" class="session-insight-news-list"></div>
+                </section>
+            </section>
+        </div>
+    </aside>
+</div>
+<script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+<script src="{{ url_for('static', filename='js/stock_chart.js', v='session-insight-2') }}"></script>
+<script src="{{ url_for('static', filename='js/stock_model_panel.js', v='models-5') }}"></script>
+<script src="{{ url_for('static', filename='js/stock_explanation_panel.js', v='shap-3') }}"></script>
+<script src="{{ url_for('static', filename='js/stock_session_insight.js', v='session-insight-8') }}"></script>
+{% endblock %}
